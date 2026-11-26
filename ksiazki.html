@@ -101,6 +101,9 @@
   .dol label { font: 600 12px 'Outfit', 'Segoe UI', sans-serif; color: #cdb98f; display: flex; align-items: center; gap: 6px; }
   .dol input[type=range] { width: 130px; accent-color: #d8b46a; }
   .grupa { display: flex; align-items: center; gap: 8px; }
+  .obW { display: flex; align-items: center; gap: 6px; margin-left: 10px; font: 600 13px 'Outfit', 'Segoe UI', sans-serif; color: var(--kosc); opacity: .9; }
+  .obW input { width: 58px; font: 600 13px 'Outfit', 'Segoe UI', sans-serif; color: var(--atrament); background: var(--kosc); border: 1px solid #3d2a18; border-radius: 6px; padding: 4px 6px; text-align: right; outline: none; user-select: text; } .obW input:disabled { opacity: .3; }
+  .ob.wyb img { outline: 2px solid var(--zloto); outline-offset: 1px; }
   #kIle { min-width: 96px; text-align: center; font: 600 13px Georgia, serif; color: #cdb98f; }
   /* TABELKA USTAWIEŃ aktywnej strony (z lewej): liczby, kopiuj/wklej, cała książka */
   #prawy { flex: none; align-self: flex-start; margin-top: 6px; width: 172px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 6px; align-items: center; padding: 10px; border: 1px solid rgba(216,180,106,.3); border-radius: 12px; background: rgba(0,0,0,.25); }
@@ -197,6 +200,7 @@
       <button id="sMniej" title="Mniejsze litery">A−</button>
       <button id="sWiecej" title="Większe litery">A+</button>
       <button id="sSrodek" title="Tekst na środku / do lewej">Wyśrodkuj</button>
+      <label class="obW" title="Szerokość klikniętego zdjęcia w milimetrach — wysokość dopasowuje się sama">Zdjęcie <input type="number" id="sObW" min="5" max="400" step="1" disabled> mm</label>
     </span>
     <span class="grupa" id="narzNuty" hidden>
       <label>Rozmiar nut <input type="range" id="sRozm" min="45" max="100" value="100"></label>
@@ -418,7 +422,7 @@ function stan() { const n = K.strony.length, zamk = s < 0;
   $('wLewo').disabled = zamk; $('wPocz').disabled = zamk || s === 0; $('wKon').disabled = zamk || s >= maxS(); ['sDodaj', 'sUsun', 'sZdjecie', 'sMniej', 'sWiecej', 'sSrodek'].forEach(id => $(id).disabled = zamk); if (!zamk && aktStr() == null) ['sDodaj', 'sUsun', 'sMniej', 'sWiecej', 'sSrodek'].forEach(id => $(id).disabled = true);
   const a = zamk ? null : aktStr(), nut = a != null && K.strony[a].typ === 'nuty'; $('narzTekst').hidden = nut; $('narzNuty').hidden = !nut;      // pod stroną z nutami — suwaki nut zamiast liter
   if (nut) { const U = K.piesni[aktPid(a)]; $('sRozm').value = U.rozmiar; $('sOdst').value = U.odstep; }
-  tabelka(); przybornik(); $('oTyp').value = K.oprawa.typ; if (document.activeElement !== $('oMm')) $('oMm').value = K.oprawa.mm; $('oPokaz').classList.toggle('wl', !!K.oprawa.pokaz); $('oMiekka').classList.toggle('wl', !!K.okl.pokaz); $('uTyp').value = K.uklad.typ; if (document.activeElement !== $('uOd')) $('uOd').value = K.uklad.od; $('sUsun').classList.remove('pewny'); $('sUsun').textContent = 'Usuń stronę'; }
+  tabelka(); przybornik(); polOb(); $('oTyp').value = K.oprawa.typ; if (document.activeElement !== $('oMm')) $('oMm').value = K.oprawa.mm; $('oPokaz').classList.toggle('wl', !!K.oprawa.pokaz); $('oMiekka').classList.toggle('wl', !!K.okl.pokaz); $('uTyp').value = K.uklad.typ; if (document.activeElement !== $('uOd')) $('uOd').value = K.uklad.od; $('sUsun').classList.remove('pewny'); $('sUsun').textContent = 'Usuń stronę'; }
 
 /* PRZEWRACANIE KARTKI: kartka ma dwie strony (przód i tył) i obraca się wokół grzbietu; pod nią leży już nowa rozkładówka */
 function idz(cel, potem) {
@@ -551,17 +555,23 @@ function formatuj(zm) { const g = gdzieTekst(); if (!g) return; const { i, S, el
 $('xF').onchange = () => { const v = Math.round(+$('xF').value); if (!isFinite(v) || !$('xF').value) return przybornik(); $('xF').blur(); formatuj({ f: Math.max(6, Math.min(80, v)) }); };
 
 // ===== OBRAZKI na stronie: środek = przesuwanie, róg = rozmiar, ✕ = usuń =====
-function elObrazu(S, o, oi, zywa) { const d = document.createElement('div'); d.className = 'ob';
+/* WYBRANE ZDJĘCIE: ostatnio kliknięte — jego szerokość w milimetrach stoi w polu „Zdjęcie” i da się ją tam wpisać */
+let wybO = null;
+const obMm = o => Math.round(o.w * Q * 25.4 / 300);
+const gdzieOb = o => o ? (K.strony.find(S => S.ob && S.ob.includes(o)) || ((K.okl || {}).s || []).find(S => S.ob && S.ob.includes(o)) || null) : null;
+function polOb() { const P = $('sObW'); if (!K || !gdzieOb(wybO)) wybO = null; P.disabled = !wybO; if (document.activeElement !== P) P.value = wybO ? obMm(wybO) : ''; }
+function elObrazu(S, o, oi, zywa) { const d = document.createElement('div'); d.className = 'ob'; if (zywa && o === wybO) d.classList.add('wyb');
   const ust = () => { d.style.left = o.x + 'px'; d.style.top = o.y + 'px'; d.style.width = o.w + 'px'; d.style.height = o.w * o.r + 'px'; }; ust();
   const im = document.createElement('img'); im.src = o.src; im.alt = ''; d.appendChild(im); if (!zywa) return d;
   const x = document.createElement('u'); x.textContent = '✕'; x.title = 'Usuń zdjęcie'; const r = document.createElement('b');
   const w = document.createElement('s'); w.title = 'Tekst opływa zdjęcie'; w.innerHTML = '<svg viewBox="0 0 12 10"><path d="M1 1h10M1 5h4M1 9h10"/><rect x="7.2" y="3.4" width="3.6" height="3.2" stroke-width="1"/></svg>'; w.classList.toggle('wl', !!o.opl); d.append(x, r, w);
   const ulozTekst = () => { const i = K.strony.indexOf(S); if (i < 0) { zapiszPozniej(); rysuj(); return; } const h = glowa(i); sklej(h); przelej(h); akt = K.strony.indexOf(S); if (akt < 0) akt = h; s = Math.min(maxS(), rozkladowkaStrony(akt)); zapiszPozniej(); rysuj(); };
-  d.onpointerdown = e => { if (e.target === x) { const byl = o.opl; S.ob.splice(oi, 1); if (byl) ulozTekst(); else { zapiszPozniej(); rysuj(); } return; }
+  d.onpointerdown = e => { if (e.target !== x) { wybO = o; document.querySelectorAll('#ksiazka .ob.wyb').forEach(q => q.classList.remove('wyb')); d.classList.add('wyb'); polOb(); }
+    if (e.target === x) { const byl = o.opl; S.ob.splice(oi, 1); if (byl) ulozTekst(); else { zapiszPozniej(); rysuj(); } return; }
     if (e.target === w || w.contains(e.target)) { e.preventDefault(); o.opl = !o.opl; ulozTekst(); return; }
     e.preventDefault(); const k = jakaSkala(), rog = e.target === r, x0 = e.clientX, y0 = e.clientY, p0 = { ...o }, i = K.strony.indexOf(S); d.setPointerCapture(e.pointerId);
     d.onpointermove = ev => { const dx = (ev.clientX - x0) / k, dy = (ev.clientY - y0) / k;
-      if (rog) o.w = Math.max(40, Math.min(PW - p0.x, p0.w + dx)); else { o.x = Math.max(0, Math.min(PW - o.w, p0.x + dx)); o.y = Math.max(0, Math.min(PH - o.w * o.r, p0.y + dy)); } ust(); if (o.opl) odswiezOpl(i); };
+      if (rog) o.w = Math.max(40, Math.min(PW - p0.x, p0.w + dx)); else { o.x = Math.max(0, Math.min(PW - o.w, p0.x + dx)); o.y = Math.max(0, Math.min(PH - o.w * o.r, p0.y + dy)); } ust(); if (rog) polOb(); if (o.opl) odswiezOpl(i); };
     d.onpointerup = () => { d.onpointermove = d.onpointerup = null; if (o.opl) ulozTekst(); else zapiszPozniej(); }; };
   return d; }
 /* OPŁYWANIE: zdjęcie z włączonym znacznikiem odsuwa tekst. W polu tekstu, na samym początku, leżą niewidoczne klocki (float) ułożone w słupek przy lewym albo prawym brzegu —
@@ -617,13 +627,14 @@ function sklej(h) { const S = T(h); if (!S) return; let j = h + 1;
 function przelejWszystko() { for (let i = 0; i < K.strony.length; i++) { const S = K.strony[i]; if (T(i) && !(S.typ === 'tekst' && S.ciag && i > 0 && T(i - 1))) { sklej(i); przelej(i); } } }
 const koniecBloku = a => { const S = K.strony[a]; if (S.typ === 'nuty') { let j = a; const kz = korzen(S.pid); while (K.strony[j + 1] && K.strony[j + 1].typ === 'nuty' && korzen(K.strony[j + 1].pid) === kz) j++; while (K.strony[j + 1] && K.strony[j + 1].typ === 'tekst' && K.strony[j + 1].ciag) j++; return j; }   /* pieśń razem z ciągiem dalszym tekstu spod nut */ const L = lancuch(a); return L[L.length - 1]; };
 const pustaStr = S => S.typ === 'tekst' && !S.t && !S.ob.length && !S.ciag;
-function wstawPiesn(P) { if (!P || (P.format !== 'piesn-alicji' && !Array.isArray(P.czesci) && !Array.isArray(P.nuty))) return false;
+function wstawPiesn(P, Z) { if (!P || (P.format !== 'piesn-alicji' && !Array.isArray(P.czesci) && !Array.isArray(P.nuty))) return false;
   const d = P.druk || {}, pid = 'p' + Date.now() + Math.floor(Math.random() * 1000);
   if (K.strony.every(pustaStr)) {                                              // pusta książka bierze format kartki i marginesy z pieśni
     if (FORMATY[d.orient]) { K.format = d.orient; $('kFormat').value = K.format; } K.marg = { l: Math.max(0, Math.min(450, +(P.drukMarg || {}).l || 0)), p: Math.max(0, Math.min(450, +(P.drukMarg || {}).p || 0)) }; wymiary(); skala(); }
   K.piesni[pid] = { P, odstep: d.odstep != null && isFinite(+d.odstep) ? Math.max(0, Math.min(150, +d.odstep)) : 100, rozmiar: +d.rozmiar ? Math.max(45, Math.min(100, +d.rozmiar)) : 100 };
   if (K.dlaKs) { const W = Object.values(K.piesni).find(x => x !== K.piesni[pid]); if (W) { K.piesni[pid].odstep = W.odstep; K.piesni[pid].rozmiar = W.rozmiar; } K.piesni[pid].marg = { ...K.marg }; }   // „dla książki”: nowa pieśń dostaje ustawienia książki
   else K.piesni[pid].marg = { l: Math.max(0, Math.min(450, +(P.drukMarg || {}).l || 0)), p: Math.max(0, Math.min(450, +(P.drukMarg || {}).p || 0)) };                                                  // inaczej — swoje marginesy z pliku
+  if (Z) { const N = K.piesni[pid]; N.rozmiar = Z.rozmiar; N.odstep = Z.odstep; if (Z.tytul !== undefined) N.tytul = klon(Z.tytul); if (!K.dlaKs && Z.marg) N.marg = { ...Z.marg }; }   // wklejana kopia: ustawienia z oryginału
   const a = aktStr(), wpis = { typ: 'nuty', pid, nr: 0 };
   if (a != null && K.strony[a].typ === 'nuty') {                                // stoisz na stronie z nutami: pieśń wchodzi pod spód, jeśli jest miejsce choć na tytuł i linijkę nut
     const Lp = lancuchP(K.strony[a].pid), ost = Lp[Lp.length - 1], O = K.piesni[ost], N = K.piesni[pid], podO = O.pod; N.po = ost; if (podO && podO.t) { N.pod = podO; O.pod = nowyPod(); }   // tekst spod nut zostaje na samym dole
@@ -711,8 +722,16 @@ addEventListener('pointerdown', e => { const a = document.activeElement; if (!a 
   setTimeout(() => { const el = document.elementFromPoint(x, y), ta = el && el.closest && el.closest('#ksiazka .pol .strona > .ta[contenteditable="true"]'); if (!ta) return; let r = null;
     if (document.caretRangeFromPoint) r = document.caretRangeFromPoint(x, y); else if (document.caretPositionFromPoint) { const c = document.caretPositionFromPoint(x, y); if (c) { r = document.createRange(); r.setStart(c.offsetNode, c.offset); } }
     if (!r || !ta.contains(r.startContainer)) return; ta.focus(); r.collapse(true); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }, 40); }, true);
-$('tKopiuj').onclick = e => { e.currentTarget.blur(); const a = aktStr(); if (a == null) return; schowek = ustStrony(a); tabelka(); };
-$('tWklej').onclick = e => { e.currentTarget.blur(); const a = aktStr(); if (a == null || !schowek) return; poZmianie(a, zastosuj(a, schowek)); };
+$('tKopiuj').onclick = e => { e.currentTarget.blur();                          // Skopiuj: zaznaczone zdjęcie, a jak nie ma — kliknięta pieśń
+  if (wybO && gdzieOb(wybO)) schowek = { ob: { ...wybO } };
+  else { const a = aktStr(); if (a == null || K.strony[a].typ !== 'nuty') return; const U = K.piesni[aktPid(a)]; schowek = { P: klon(U.P), Z: { rozmiar: U.rozmiar, odstep: U.odstep, tytul: klon(U.tytul), marg: U.marg ? { ...U.marg } : null } }; }
+  tabelka(); };
+$('tWklej').onclick = e => { e.currentTarget.blur(); if (!schowek || !K || s < 0) return;
+  if (schowek.P) { wstawPiesn(klon(schowek.P), schowek.Z); return; }
+  const okl = jOkl(akt) && edytor(akt), a = okl ? akt : aktStr(), S = okl ? T(a) : a != null ? K.strony[a] : null; if (!S || (!okl && S.typ !== 'tekst')) return;
+  const o = { ...schowek.ob }; o.w = Math.max(40, Math.min(PW, o.w)); if ((S.ob || []).some(q => q.x === o.x && q.y === o.y)) { o.x += 14; o.y += 14; }   // na tej samej stronie kopia ląduje obok, nie dokładnie na oryginale
+  o.x = Math.max(0, Math.min(PW - o.w, o.x)); o.y = Math.max(0, Math.min(PH - o.w * o.r, o.y)); (S.ob = S.ob || []).push(o); wybO = o; akt = a;
+  if (o.opl && !okl) { const h = glowa(a); sklej(h); przelej(h); } zapiszPozniej(); rysuj(); polOb(); };
 $('tKs').onclick = e => { e.currentTarget.blur(); const a = aktStr(); if (a == null) return; const u = ustStrony(a); K.dlaKs = !K.dlaKs; if (K.dlaKs) poZmianie(a, zastosuj(a, u)); else { SVGL.clear(); zapiszPozniej(); rysuj(); } };
 /* LINIA POD NUTAMI: od niej zaczyna się tekst; ciągniesz w dół — większy odstęp od nut (wyżej niż koniec nut się nie da) */
 function liniaPod(d, i) { const DD = dolStr(i), U = K.piesni[DD.pid], m = document.createElement('div'); m.className = 'margH'; m.title = 'Początek tekstu pod nutami — przeciągnij'; const ust = () => { const g = goraPod(i); m.style.top = g - 4 + 'px'; const ta = d.querySelector('.ta:not(.nad)'); if (ta) ta.style.top = g + 'px'; }; ust();
@@ -759,6 +778,11 @@ $('sZdjeciePlik').onchange = async () => { const f = $('sZdjeciePlik').files[0];
 function zmienLitery(d) { const a = aktStr(); if (a == null || K.strony[a].typ !== 'tekst') return; const h = glowa(a); lancuch(h).forEach(j => T(j).f = Math.max(7, Math.min(40, T(j).f + d))); sklej(h); przelej(h); zapiszPozniej(); const L = lancuch(h); akt = Math.min(a, L[L.length - 1]); s = Math.min(maxS(), rozkladowkaStrony(akt)); rysuj(); }
 $('sMniej').onclick = e => { e.currentTarget.blur(); zmienLitery(-1); };
 $('sWiecej').onclick = e => { e.currentTarget.blur(); zmienLitery(1); };
+$('sObW').onchange = () => { const o = wybO, S = gdzieOb(o), v = +$('sObW').value; if (!o || !S || !(v > 0)) { polOb(); return; }
+  o.w = Math.max(40, Math.min(PW - o.x, v * 300 / 25.4 / Q)); o.y = Math.max(0, Math.min(PH - o.w * o.r, o.y)); $('sObW').blur();
+  const i = K.strony.indexOf(S); if (o.opl && i >= 0) { const h = glowa(i); sklej(h); przelej(h); } zapiszPozniej(); rysuj(); };
+$('sObW').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('sObW').onchange(); } };
+addEventListener('pointerdown', e => { if (!wybO || (e.target.closest && (e.target.closest('.ob') || e.target.closest('.obW') || e.target.closest('#tKopiuj')))) return; wybO = null; document.querySelectorAll('#ksiazka .ob.wyb').forEach(q => q.classList.remove('wyb')); polOb(); }, true);
 $('sSrodek').onclick = e => { e.currentTarget.blur(); const a = aktStr(); if (a == null || K.strony[a].typ !== 'tekst') return; const v = !K.strony[a].sr; lancuch(a).forEach(j => K.strony[j].sr = v); zapiszPozniej(); akt = a; rysuj(); };
 $('kTytul').oninput = () => { K.tytul = $('kTytul').value; if (s < 0) rysuj(); zapiszPozniej(); };
 $('kAutor').oninput = () => { K.autor = $('kAutor').value; if (s < 0) rysuj(); zapiszPozniej(); };

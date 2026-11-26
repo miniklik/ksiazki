@@ -107,6 +107,7 @@
   #kIle { min-width: 96px; text-align: center; font: 600 13px Georgia, serif; color: #cdb98f; }
   /* TABELKA USTAWIEŃ aktywnej strony (z lewej): liczby, kopiuj/wklej, cała książka */
   #prawy { flex: none; align-self: flex-start; margin-top: 6px; width: 172px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 6px; align-items: center; padding: 10px; border: 1px solid rgba(216,180,106,.3); border-radius: 12px; background: rgba(0,0,0,.25); }
+  #prawy .nagP { grid-column: 1 / 3; text-align: center; font: 700 13px 'Outfit', 'Segoe UI', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--zloto); }
   #prawy select, #prawy button { grid-column: 1 / 3; } #prawy button { padding: 6px 4px; } #prawy button.wl { background: var(--zloto); color: #2a1a0e; border-color: transparent; }
   #prawy select { width: 100%; font: 600 13px 'Outfit', 'Segoe UI', sans-serif; color: var(--atrament); background: var(--kosc); border: 1px solid #3d2a18; border-radius: 6px; padding: 5px 6px; }
   #prawy label { display: flex; align-items: center; justify-content: space-between; gap: 4px; font: 600 12px 'Outfit', 'Segoe UI', sans-serif; color: #cdb98f; } #prawy label.wyl { opacity: .3; }
@@ -184,6 +185,7 @@
     <div id="ksiazkaPole"><div id="ksiazka"><div class="pol lewa" id="pLewa"></div><div class="pol prawa" id="pPrawa"></div></div></div>
     <div class="strzK"><button class="strz" id="wPrawo" title="Następna kartka (PageDown)">▶</button><button class="strz mala" id="wKon" title="Na koniec książki">▶▶</button></div>
     <div id="prawy">
+      <b class="nagP">Drukowanie</b>
       <select id="dCo" title="Które strony wydrukować"><option value="wsz">Wszystkie strony</option><option value="niep">Nieparzyste</option><option value="parz">Parzyste</option><option value="oddo">Strony od–do</option><option value="ta">Ta strona</option><option value="okl">Miękka okładka</option></select>
       <label>Od <input type="number" id="dOd" min="1" value="1"></label>
       <label>Do <input type="number" id="dDo" min="1" value="1"></label>

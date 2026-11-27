@@ -25,6 +25,7 @@
            background: repeating-linear-gradient(180deg, transparent 0 236px, #1c0f07 236px 240px, #5a3520 240px 254px, #2e190d 254px 258px); background-position: 0 0; }
   .tom { width: 150px; height: 212px; cursor: pointer; transition: transform .25s; font-size: 5.45px; filter: drop-shadow(0 8px 8px rgba(0,0,0,.55)); }
   .tom:hover { transform: translateY(-8px) rotate(-1.5deg); }
+  .tom.ciag { opacity: .35; } .tom.cel { outline: 2px dashed var(--zloto); outline-offset: 5px; }
   .tom.nowy { border: 2px dashed rgba(216,180,106,.5); border-radius: 4px 10px 10px 4px; display: flex; align-items: center; justify-content: center; font: 300 54px Georgia, serif; color: var(--zloto); filter: none; }
 
   /* ===== OKŁADKA (ta sama na półce i w książce; wymiary w em) ===== */
@@ -307,7 +308,7 @@ async function zapiszDoCzytania(b) { if (K) { clearTimeout(zapCzas); await bazaR
   napisNaChwile(b, 'Zapisano'); }
 async function wczytajPolkeZ(f, b) { let o = null; try { o = JSON.parse(await f.text()); } catch (e) {} if (!o || o.format !== 'polka-ksiazek' || !Array.isArray(o.ksiazki)) { uchwyt = null; return napisNaChwile(b, 'To nie jest plik półki'); }
   clearTimeout(zapCzas); const ids = new Set(); KS = o.ksiazki.filter(B => B && typeof B === 'object').map(B => { if (!B.id || ids.has(B.id)) B.id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); ids.add(B.id); return norma(B); });
-  await bazaRob('readwrite', st => { st.clear(); KS.forEach(B => st.put(JSON.parse(JSON.stringify(B)))); }); await demoNaPolke();
+  await bazaRob('readwrite', st => { st.clear(); KS.forEach(B => st.put(JSON.parse(JSON.stringify(B)))); }); await demoNaPolke(); zapKolej();
   const n = (o.nazwa || f.name.replace(/\.json$/i, '')).trim() || 'Półka 1'; $('pNazwa').value = n; pam.set('moje-ksiazki-polka', n); K = null; $('widok').hidden = true; $('polka').hidden = false; brudneK.clear(); zapZmk(); zmiana(false); rysujPolke(); }
 async function wczytajPolke(b) { if (brudna && !b.classList.contains('pewny')) { b.classList.add('pewny'); b.dataset.napis = b.dataset.napis || b.textContent; b.textContent = 'Są niezapisane zmiany — wczytać?'; clearTimeout(b._c); b._c = setTimeout(() => { b.classList.remove('pewny'); b.textContent = b.dataset.napis; }, 4000); return; }
   clearTimeout(b._c); b.classList.remove('pewny'); if (b.dataset.napis) b.textContent = b.dataset.napis;
@@ -375,15 +376,28 @@ const nowaKsiazka = () => ({ id: Date.now() + Math.floor(Math.random() * 1000), 
 // ===== PÓŁKA =====
 function okladkaEl(B) { const d = document.createElement('div'); d.className = 'okladka'; d.style.setProperty('--kol', B.kolor);
   const t = document.createElement('div'); t.className = 'tyt'; t.textContent = B.tytul; const a = document.createElement('div'); a.className = 'aut'; a.textContent = B.autor; d.append(t, a); return d; }
+/* ===== PORZĄDEK NA PÓŁCE: książkę przeciąga się myszą na inną — zamieniają się miejscami; upuszczona na „+” idzie na koniec.
+   Kolejność pamięta przeglądarka (i plik półki, bo zapisuje książki po kolei). ===== */
+const zapKolej = () => pam.set('moje-ksiazki-kolej', JSON.stringify(KS.map(B => B.id)));
+function ulozKolej() { let k = []; try { k = JSON.parse(pam.get('moje-ksiazki-kolej') || '[]'); } catch (e) {} if (!Array.isArray(k) || !k.length) return;
+  const poz = id => { const i = k.indexOf(id); return i < 0 ? 1e9 : i; }; KS = KS.map((B, i) => [B, i]).sort((a, b) => poz(a[0].id) - poz(b[0].id) || a[1] - b[1]).map(x => x[0]); }
+let ciagId = null;
+function przeciag(el, id) {
+  if (id) { el.draggable = true; el.ondragstart = e => { ciagId = id; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', id); } catch (_) {} el.classList.add('ciag'); };
+    el.ondragend = () => { ciagId = null; document.querySelectorAll('.tom.ciag, .tom.cel').forEach(x => x.classList.remove('ciag', 'cel')); }; }
+  el.ondragover = e => { if (!ciagId || ciagId === id) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; el.classList.add('cel'); }; el.ondragleave = () => el.classList.remove('cel');
+  el.ondrop = e => { if (!ciagId || ciagId === id) return; e.preventDefault(); const a = KS.findIndex(B => B.id === ciagId); ciagId = null; if (a < 0) return;
+    if (id) { const b = KS.findIndex(B => B.id === id); if (b < 0) return; [KS[a], KS[b]] = [KS[b], KS[a]]; } else KS.push(KS.splice(a, 1)[0]);
+    zapKolej(); zmiana(true); rysujPolke(); }; }
 function rysujPolke() { const R = $('regal'); R.innerHTML = '';
-  KS.forEach(B => { const el = document.createElement('div'); el.className = 'tom'; el.appendChild(okladkaEl(B)); el.onclick = () => otworz(B);
+  KS.forEach(B => { const el = document.createElement('div'); el.className = 'tom'; el.appendChild(okladkaEl(B)); el.onclick = () => otworz(B); if (!CZ) przeciag(el, B.id);
     if (!CZ && !B.demo) { const x = document.createElement('button'); x.className = 'tomX'; x.textContent = '×'; x.title = 'Usuń książkę';
       x.onclick = async e => { e.stopPropagation(); if (!x.classList.contains('pewny')) { x.classList.add('pewny'); x.textContent = 'Usunąć?'; clearTimeout(x._c); x._c = setTimeout(() => { x.classList.remove('pewny'); x.textContent = '×'; }, 4000); return; }
         clearTimeout(x._c); KS = KS.filter(y => y.id !== B.id); await bazaRob('readwrite', st => st.delete(B.id)); brudneK.delete(B.id); zapZmk(); zmiana(true); rysujPolke(); }; el.appendChild(x); }
     R.appendChild(el); });
   if (CZ) return;
   const n = document.createElement('div'); n.className = 'tom nowy'; n.textContent = '+'; n.title = 'Nowa książka';
-  n.onclick = async () => { const B = nowaKsiazka(); KS.push(B); K = B; await zapiszTeraz(); otworz(B); }; R.appendChild(n); }
+  n.onclick = async () => { const B = nowaKsiazka(); KS.push(B); K = B; await zapiszTeraz(); otworz(B); }; przeciag(n, null); R.appendChild(n); }
 
 // ===== KSIĄŻKA: rozkładówka s pokazuje strony 2s-1 (lewa) i 2s (prawa); s = -1 to zamknięta okładka =====
 const OF = () => !CZ && K.okl && K.okl.pokaz ? 1 : 0;                          // miękka okładka jest tylko do druku — w półce do czytania jej nie ma
@@ -1299,7 +1313,7 @@ $('pNazwa').oninput = () => pam.set('moje-ksiazki-polka', $('pNazwa').value);
   if (CZ) { KS = (CZ.ksiazki || []).map(norma); document.querySelector('#polka h1').textContent = CZ.nazwa || 'Półka'; return rysujPolke(); }   // półka do czytania: książki z pliku, bez pamięci przeglądarki
   await otworzBaze(); KS = ((await bazaRob('readonly', st => st.getAll())) || []).map(norma); $('pNazwa').value = pam.get('moje-ksiazki-polka') || 'Półka 1';
   if (!KS.length) { const B = nowaKsiazka(); B.tytul = 'Moja książka'; KS.push(B); K = B; await bazaRob('readwrite', st => st.put(JSON.parse(JSON.stringify(B)))); K = null; }
-  zmiana(pam.get('moje-ksiazki-zmiany') === '1'); await demoNaPolke(); rysujPolke(); })();
+  zmiana(pam.get('moje-ksiazki-zmiany') === '1'); await demoNaPolke(); ulozKolej(); rysujPolke(); })();
 </script>
 </body>
 </html>

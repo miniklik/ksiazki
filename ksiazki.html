@@ -138,7 +138,7 @@
   .czB { position: absolute; top: 5px; z-index: 6; display: flex; gap: 4px; opacity: .8; font: bold 13px Georgia, serif; color: #5a3a1a; user-select: none; } .czB:hover, .czB.gra { opacity: 1; } .czB span { cursor: pointer; padding: 1px 5px; border-radius: 4px; } .czB span:hover { background: rgba(216,180,106,.35); } .czB span.on { background: #d8b46a; color: #2a1a0a; }
   .zakl { position: absolute; top: 0; bottom: 0; background: rgba(200,40,40,.3); pointer-events: none; z-index: 3; }
   #tab, #tx, #lam, #ukl { display: grid; gap: 7px 6px; align-items: center; padding: 10px; border: 1px solid rgba(216,180,106,.3); border-radius: 12px; background: rgba(0,0,0,.25); }
-  #tab { grid-template-columns: 1fr 1fr; } #tx { grid-template-columns: 1fr 1fr 1fr; }
+  #tab { grid-template-columns: 1fr 1fr; } #tab .tR { grid-column: 1 / -1; display: flex; gap: 6px; } #tab .tR #tKopiuj { flex: 1; } #tab .tR #tWklej, #tab .tR #tUsun { flex: none; width: 36px; } #tab .tR svg { display: block; margin: 0 auto; width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.4; fill: none; stroke-linecap: round; stroke-linejoin: round; } #tx { grid-template-columns: 1fr 1fr 1fr; }
   #lewy button { padding: 6px 4px; } #tab #tKs { grid-column: 1 / 3; } #lewy button.wl { background: var(--zloto); color: #2a1a0e; border-color: transparent; }
   #lewy label { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; font: 600 12px 'Outfit', 'Segoe UI', sans-serif; color: #cdb98f; }
   #lewy input { width: 58px; font: 600 13px 'Outfit', 'Segoe UI', sans-serif; color: var(--atrament); background: var(--kosc); border: 1px solid #3d2a18; border-radius: 6px; padding: 4px 6px; text-align: right; outline: none; user-select: text; }
@@ -170,7 +170,7 @@
   </div>
   <div id="scena">
     <div id="lewy"><div id="tab">
-      <button id="tKopiuj">Skopiuj</button><button id="tWklej" disabled>Wklej</button>
+      <div class="tR"><button id="tKopiuj">Skopiuj</button><button id="tWklej" title="Wklej" disabled><svg viewBox="0 0 16 16"><path d="M5.5 3H4a1 1 0 0 0-1 1v9.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1h-1.5"/><rect x="5.5" y="1.5" width="5" height="3" rx="1"/><path d="M8 7v4.5M6 9.7l2 2 2-2"/></svg></button><button id="tUsun" title="Usuń zaznaczone zdjęcie" disabled><svg viewBox="0 0 16 16"><path d="M2.5 4.5h11M6.5 4.5V2.8h3v1.7M4 4.5l.7 9h6.6l.7-9M6.7 7v4.5M9.3 7v4.5"/></svg></button></div>
       <button id="tKs">Lustrzanie całość</button>
       <input type="text" id="tTyt" placeholder="Tytuł pieśni" maxlength="80" title="Tytuł nad nutami — pusty = bez tytułu">
       <label>Rozmiar <input type="number" id="tRozm" min="45" max="100" title="Rozmiar nut w %"></label>
@@ -180,7 +180,7 @@
       <label>Margines G <input type="number" id="tMG" title="Margines górny w mm — ten sam w całej książce"></label>
     </div>
     <div id="tx">
-      <label>Czcionka <input type="number" id="xF" min="6" max="80" title="Rozmiar czcionki w miejscu kursora albo zaznaczenia"></label>
+      <label>Czcionka <input type="number" id="xF" min="1" max="80" title="Rozmiar czcionki w miejscu kursora albo zaznaczenia"></label>
       <button id="xB" title="Pogrubienie">B</button><button id="xI" title="Kursywa">I</button><span></span>
       <button id="xL" title="Do lewej"><svg viewBox="0 0 16 12"><path d="M1 1h14M1 6h8M1 11h11"/></svg></button><button id="xC" title="Na środek"><svg viewBox="0 0 16 12"><path d="M1 1h14M4 6h8M2.5 11h11"/></svg></button><button id="xR" title="Do prawej"><svg viewBox="0 0 16 12"><path d="M1 1h14M7 6h8M4 11h11"/></svg></button>
     </div>
@@ -486,24 +486,24 @@ function rysujKolory() { const P = $('kKolory'); P.innerHTML = ''; KOLORY.slice(
 // ===== TEKST Z FORMATOWANIEM: strona trzyma akapity d = [{ a: wyrównanie 'l'|'c'|'r' (brak = jak cała strona), r: [{ t, f: rozmiar, b: gruby, i: kursywa }] }]; t to ten sam tekst goły (akapity rozdzielone \n) =====
 const klFmt = r => (r.f || '') + '|' + (r.b ? 1 : 0) + '|' + (r.i ? 1 : 0);
 const samFmt = r => { const o = {}; if (r && r.f) o.f = r.f; if (r && r.b) o.b = 1; if (r && r.i) o.i = 1; return o; };
-function normD(d) { const w = (d || []).map(P => { const r = []; (P.r || []).forEach(x => { if (!x.t) return; const o = r[r.length - 1]; if (o && klFmt(o) === klFmt(x)) o.t += x.t; else r.push({ t: x.t, ...samFmt(x) }); }); const N = { r }; if (P.a) N.a = P.a; return N; }); return w.length ? w : [{ r: [] }]; }
+function normD(d) { const w = (d || []).map(P => { const r = []; (P.r || []).forEach(x => { if (!x.t) return; const o = r[r.length - 1]; if (o && klFmt(o) === klFmt(x)) o.t += x.t; else r.push({ t: x.t, ...samFmt(x) }); }); const N = { r }; if (P.a) N.a = P.a; if (P.f && !r.length) N.f = P.f; return N; }); return w.length ? w : [{ r: [] }]; }
 const golyD = d => d.map(P => P.r.map(x => x.t).join('')).join('\n');
 const zTekstu = (t, fmt) => String(t || '').split('\n').map(x => ({ r: x ? [{ t: x, ...samFmt(fmt) }] : [] }));
 function ustawD(S, d) { S.d = normD(d); S.t = golyD(S.d); }
 function tnijD(d, c) { let od = 0; for (let k = 0; k < d.length; k++) { const P = d[k], len = P.r.reduce((q, x) => q + x.t.length, 0);        // [przed c, od c]
     if (c <= od + len) { let m = c - od; const A = [], B = []; P.r.forEach(x => { if (m >= x.t.length) A.push(x); else if (m <= 0) B.push(x); else { A.push({ ...x, t: x.t.slice(0, m) }); B.push({ ...x, t: x.t.slice(m) }); } m -= x.t.length; });
-      const pa = { r: A }, pb = { r: B }; if (P.a) pa.a = pb.a = P.a; return [normD(d.slice(0, k).concat([pa])), normD([pb].concat(d.slice(k + 1)))]; }
+      const pa = { r: A }, pb = { r: B }; if (P.a) pa.a = pb.a = P.a; if (P.f) pa.f = pb.f = P.f; return [normD(d.slice(0, k).concat([pa])), normD([pb].concat(d.slice(k + 1)))]; }
     od += len + 1; }
   return [normD(d), [{ r: [] }]]; }
-function laczD(A, sep, B) { if (sep === '\n') return normD(A.concat(B)); const a = A[A.length - 1], b = B[0], m = { r: a.r.concat(sep ? [{ t: sep, ...samFmt(a.r[a.r.length - 1]) }] : [], b.r) }, al = a.r.length ? a.a : (b.a || a.a); if (al) m.a = al;
+function laczD(A, sep, B) { if (sep === '\n') return normD(A.concat(B)); const a = A[A.length - 1], b = B[0], m = { r: a.r.concat(sep ? [{ t: sep, ...samFmt(a.r[a.r.length - 1]) }] : [], b.r) }, al = a.r.length ? a.a : (b.a || a.a), pf = a.f || b.f; if (al) m.a = al; if (pf) m.f = pf;
   return normD(A.slice(0, -1).concat([m], B.slice(1))); }
 function wstawD(d, a, b, tekst, fmt) { const [A, R] = tnijD(d, a), C = tnijD(R, b - a)[1]; return laczD(laczD(A, '', zTekstu(tekst, fmt)), '', C); }
 function zakresD(d, a, b, fn) { const [A, R] = tnijD(d, a), [M, C] = tnijD(R, b - a); M.forEach(P => P.r.forEach(fn)); return laczD(laczD(A, '', M), '', C); }
 function fmtW(d, p) { let od = 0; for (let k = 0; k < d.length; k++) { const P = d[k], len = P.r.reduce((q, x) => q + x.t.length, 0);                         // format znaku przed miejscem p (w tym samym akapicie)
-    if (p <= od + len) { let m = p - od; if (!P.r.length) return {}; if (m <= 0) return samFmt(P.r[0]); for (const x of P.r) { if (m <= x.t.length) return samFmt(x); m -= x.t.length; } return samFmt(P.r[P.r.length - 1]); } od += len + 1; } return {}; }
+    if (p <= od + len) { let m = p - od; if (!P.r.length) return P.f ? { f: P.f } : {}; if (m <= 0) return samFmt(P.r[0]); for (const x of P.r) { if (m <= x.t.length) return samFmt(x); m -= x.t.length; } return samFmt(P.r[P.r.length - 1]); } od += len + 1; } return {}; }
 const escT = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const WYR = { l: 'left', c: 'center', r: 'right' };
-const htmlD = d => d.map(P => `<div${P.a ? ` style="text-align:${WYR[P.a]}"` : ''}>${P.r.map(x => { const st = (x.f ? `font-size:${x.f}px;` : '') + (x.b ? 'font-weight:bold;' : '') + (x.i ? 'font-style:italic;' : ''); return st ? `<span style="${st}">${escT(x.t)}</span>` : escT(x.t); }).join('') || '<br>'}</div>`).join('');
+const htmlD = d => d.map(P => { const ps = (P.a ? `text-align:${WYR[P.a]};` : '') + (P.f && !P.r.length ? `font-size:${P.f}px;` : ''); return `<div${ps ? ` style="${ps}"` : ''}>${P.r.map(x => { const st = (x.f ? `font-size:${x.f}px;` : '') + (x.b ? 'font-weight:bold;' : '') + (x.i ? 'font-style:italic;' : ''); return st ? `<span style="${st}">${escT(x.t)}</span>` : escT(x.t); }).join('') || '<br>'}</div>`; }).join('');
 function pokazD(el, S) { const k = el.dataset.k; el.innerHTML = (k != null && /^\d+$/.test(k) ? oplHtml(+k) : '') + htmlD(S.d); el.classList.toggle('pusta', !S.t); }
 /* czytanie tego, co jest w polu po pisaniu (przeglądarka sama robi akapity <div> i <span>) z powrotem na akapity */
 function czytajD(root) { const out = []; let cur = null; const BLOK = /^(DIV|P|LI|H[1-6]|BLOCKQUOTE|UL|OL)$/;
@@ -512,7 +512,7 @@ function czytajD(root) { const out = []; let cur = null; const BLOK = /^(DIV|P|L
   const idz = (n, f) => { if (n.nodeType === 3) { if (!n.data) return; if (!cur) nowy(); n.data.split('\n').forEach((cz, q) => { if (q) nowy(cur.a); if (cz) cur.r.push({ t: cz, ...f }); }); return; }
     if (n.nodeType !== 1 || (n.hasAttribute && n.hasAttribute('data-opl'))) return;
     if (n.tagName === 'BR') { let q = n; while (q.nextSibling == null && q.parentNode && q.parentNode !== root && !BLOK.test(q.parentNode.tagName)) q = q.parentNode; if (q.nextSibling != null) nowy(cur ? cur.a : ''); else if (!cur) nowy(); return; }   // ostatni <br> w akapicie to tylko podpórka pustej linijki
-    if (BLOK.test(n.tagName)) { nowy(wyr(n) || (cur && n.parentNode !== root ? cur.a : '')); n.childNodes.forEach(c => idz(c, f)); cur = null; return; }
+    if (BLOK.test(n.tagName)) { nowy(wyr(n) || (cur && n.parentNode !== root ? cur.a : '')); const bf = /px$/.test((n.style || {}).fontSize || '') ? Math.round(parseFloat(n.style.fontSize) * 10) / 10 : 0, fb = bf ? { ...f, f: bf } : f; if (bf) cur.f = bf;   /* rozmiar pustej linijki siedzi na akapicie */ n.childNodes.forEach(c => idz(c, fb)); cur = null; return; }
     const g = { ...f }, st = n.style || {}; if (/px$/.test(st.fontSize || '')) g.f = Math.round(parseFloat(st.fontSize) * 10) / 10;
     if (/^(B|STRONG)$/.test(n.tagName) || st.fontWeight === 'bold' || +st.fontWeight >= 600) g.b = 1; else if (st.fontWeight === 'normal' || +st.fontWeight > 0) delete g.b;
     if (/^(I|EM)$/.test(n.tagName) || st.fontStyle === 'italic') g.i = 1; else if (st.fontStyle === 'normal') delete g.i;
@@ -581,20 +581,21 @@ function przybornik() { const g = gdzieTekst(); $('tx').classList.toggle('wyl', 
   if (document.activeElement !== $('xF')) $('xF').value = f.f || g.S.f; $('xB').classList.toggle('wl', !!f.b); $('xI').classList.toggle('wl', !!f.i); $('xL').classList.toggle('wl', al === 'l'); $('xC').classList.toggle('wl', al === 'c'); $('xR').classList.toggle('wl', al === 'r'); }
 function formatuj(zm) { const g = gdzieTekst(); if (!g) return; const { i, S, el, a, b } = g;
   if (zm.al) { const p0 = akapitNr(S.t, a), p1 = akapitNr(S.t, b), dom = S.sr ? 'c' : 'l'; S.d.forEach((P, k) => { if (k >= p0 && k <= p1) { if (zm.al === dom) delete P.a; else P.a = zm.al; } }); pokazD(el, S); el.focus(); zaznacz(el, a, b); zapiszPozniej(); przybornik(); return; }
+  if (a === b && zm.f) { const P = S.d[akapitNr(S.t, a)]; if (P && !P.r.length) { if (zm.f === S.f) delete P.f; else P.f = zm.f; oczek = null; pokazD(el, S); el.focus(); zaznacz(el, a, a); zazn = { i, a, b: a }; przybornik(); poWpisie(i, el, true); return; } }   /* PUSTA LINIJKA: liczba w kratce „Czcionka” ustawia wysokość tej jednej przerwy */
   if (a === b) { const f = { ...(oczek && oczek.i === i ? oczek.fmt : fmtW(S.d, a)) }; if (zm.f) f.f = zm.f; if (zm.b) { if (f.b) delete f.b; else f.b = 1; } if (zm.i) { if (f.i) delete f.i; else f.i = 1; }
     pokazD(el, S); el.focus(); zaznacz(el, a, a); zazn = { i, a, b: a }; oczek = { i, p: a, fmt: f }; przybornik(); return; }
   let wszB = true, wszI = true; zakresD(JSON.parse(JSON.stringify(S.d)), a, b, x => { if (!x.b) wszB = false; if (!x.i) wszI = false; });
   ustawD(S, zakresD(S.d, a, b, x => { if (zm.f) x.f = zm.f; if (zm.b) { if (wszB) delete x.b; else x.b = 1; } if (zm.i) { if (wszI) delete x.i; else x.i = 1; } }));
   pokazD(el, S); el.focus(); zaznacz(el, a, b); zazn = { i, a, b }; przybornik(); poWpisie(i, el, true); }
 ['xB', 'xI', 'xL', 'xC', 'xR'].forEach(id => { $(id).onpointerdown = e => e.preventDefault(); $(id).onclick = () => formatuj(id === 'xB' ? { b: 1 } : id === 'xI' ? { i: 1 } : { al: id === 'xL' ? 'l' : id === 'xC' ? 'c' : 'r' }); });
-$('xF').onchange = () => { const v = Math.round(+$('xF').value); if (!isFinite(v) || !$('xF').value) return przybornik(); $('xF').blur(); formatuj({ f: Math.max(6, Math.min(80, v)) }); };
+$('xF').onchange = () => { const v = Math.round(+$('xF').value); if (!isFinite(v) || !$('xF').value) return przybornik(); const g = gdzieTekst(), pusta = g && g.a === g.b && !((g.S.d[akapitNr(g.S.t, g.a)] || { r: [1] }).r.length); $('xF').blur(); formatuj({ f: Math.max(pusta ? 1 : 6, Math.min(80, v)) }); };
 
 // ===== OBRAZKI na stronie: środek = przesuwanie, róg = rozmiar, ✕ = usuń =====
 /* WYBRANE ZDJĘCIE: ostatnio kliknięte — jego szerokość w milimetrach stoi w polu „Zdjęcie” i da się ją tam wpisać */
 let wybO = null;
 const obMm = o => Math.round(o.w * Q * 25.4 / 300);
 const gdzieOb = o => o ? (K.strony.find(S => S.ob && S.ob.includes(o)) || ((K.okl || {}).s || []).find(S => S.ob && S.ob.includes(o)) || null) : null;
-function polOb() { const P = $('sObW'); if (!K || !gdzieOb(wybO)) wybO = null; P.disabled = !wybO; if (document.activeElement !== P) P.value = wybO ? obMm(wybO) : ''; }
+function polOb() { const P = $('sObW'); if (!K || !gdzieOb(wybO)) wybO = null; P.disabled = !wybO; $('tUsun').disabled = !wybO; if (document.activeElement !== P) P.value = wybO ? obMm(wybO) : ''; }
 function elObrazu(S, o, oi, zywa) { const d = document.createElement('div'); d.className = 'ob'; if (zywa && o === wybO) d.classList.add('wyb');
   const ust = () => { d.style.left = o.x + 'px'; d.style.top = o.y + 'px'; d.style.width = o.w + 'px'; d.style.height = o.w * o.r + 'px'; }; ust();
   const im = document.createElement('img'); im.src = o.src; im.alt = ''; d.appendChild(im); if (!zywa) return d;
@@ -799,6 +800,8 @@ $('tWklej').onclick = e => { e.currentTarget.blur(); if (!schowek || !K || s < 0
   const o = { ...schowek.ob }; o.w = Math.max(40, Math.min(PW, o.w)); if ((S.ob || []).some(q => q.x === o.x && q.y === o.y)) { o.x += 14; o.y += 14; }   // na tej samej stronie kopia ląduje obok, nie dokładnie na oryginale
   o.x = Math.max(0, Math.min(PW - o.w, o.x)); o.y = Math.max(0, Math.min(PH - o.w * o.r, o.y)); (S.ob = S.ob || []).push(o); wybO = o; akt = a;
   if (o.opl && !okl) { const h = glowa(a); sklej(h); przelej(h); } zapiszPozniej(); rysuj(); polOb(); };
+$('tUsun').onclick = e => { e.currentTarget.blur(); const o = wybO, S = gdzieOb(o); if (!o || !S || !K || s < 0) return polOb();   /* Usuń: zaznaczone zdjęcie — to samo co ✕ na zdjęciu, tylko zawsze pod ręką */
+  S.ob.splice(S.ob.indexOf(o), 1); wybO = null; const i = K.strony.indexOf(S); if (o.opl && i >= 0) { const h = glowa(i); sklej(h); przelej(h); akt = K.strony.indexOf(S); if (akt < 0) akt = h; s = Math.min(maxS(), rozkladowkaStrony(akt)); } zapiszPozniej(); rysuj(); polOb(); };
 $('tKs').onclick = e => { e.currentTarget.blur(); const a = aktStr(); if (a == null) return; const u = ustStrony(a); K.dlaKs = !K.dlaKs; if (K.dlaKs) poZmianie(a, zastosuj(a, u)); else { SVGL.clear(); zapiszPozniej(); rysuj(); } };
 /* LINIA POD NUTAMI: od niej zaczyna się tekst; ciągniesz w dół — większy odstęp od nut (wyżej niż koniec nut się nie da) */
 function liniaPod(d, i) { const DD = dolStr(i), U = K.piesni[DD.pid], m = document.createElement('div'); m.className = 'margH'; m.title = 'Początek tekstu pod nutami — przeciągnij'; const ust = () => { const g = goraPod(i); m.style.top = g - 4 + 'px'; const ta = d.querySelector('.ta:not(.nad)'); if (ta) ta.style.top = g + 'px'; }; ust();
@@ -849,7 +852,7 @@ $('sObW').onchange = () => { const o = wybO, S = gdzieOb(o), v = +$('sObW').valu
   o.w = Math.max(40, Math.min(PW - o.x, v * 300 / 25.4 / Q)); o.y = Math.max(0, Math.min(PH - o.w * o.r, o.y)); $('sObW').blur();
   const i = K.strony.indexOf(S); if (o.opl && i >= 0) { const h = glowa(i); sklej(h); przelej(h); } zapiszPozniej(); rysuj(); };
 $('sObW').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('sObW').onchange(); } };
-addEventListener('pointerdown', e => { if (!wybO || (e.target.closest && (e.target.closest('.ob') || e.target.closest('.obW') || e.target.closest('#tKopiuj')))) return; wybO = null; document.querySelectorAll('#ksiazka .ob.wyb').forEach(q => q.classList.remove('wyb')); polOb(); }, true);
+addEventListener('pointerdown', e => { if (!wybO || (e.target.closest && (e.target.closest('.ob') || e.target.closest('.obW') || e.target.closest('#tKopiuj') || e.target.closest('#tUsun')))) return; wybO = null; document.querySelectorAll('#ksiazka .ob.wyb').forEach(q => q.classList.remove('wyb')); polOb(); }, true);
 $('sSrodek').onclick = e => { e.currentTarget.blur(); const a = aktStr(); if (a == null || K.strony[a].typ !== 'tekst') return; const v = !K.strony[a].sr; lancuch(a).forEach(j => K.strony[j].sr = v); zapiszPozniej(); akt = a; rysuj(); };
 $('kTytul').oninput = () => { K.tytul = $('kTytul').value; if (s < 0) rysuj(); zapiszPozniej(); };
 $('kAutor').oninput = () => { K.autor = $('kAutor').value; if (s < 0) rysuj(); zapiszPozniej(); };

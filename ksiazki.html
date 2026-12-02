@@ -18,14 +18,14 @@
   /* ===== PÓŁKA ===== */
   #polka { position: absolute; inset: 0; overflow-y: auto; padding: 34px 5vw 60px; }
   .polkaPasek { display: flex; justify-content: center; align-items: center; gap: 10px; margin: -12px 0 30px; } .polkaPasek input { width: 190px; font: 600 15px 'Outfit', 'Segoe UI', sans-serif; color: var(--atrament); background: var(--kosc); border: 1px solid #3d2a18; border-radius: 8px; padding: 7px 10px; outline: none; user-select: text; }
-  body.czyt #lewy, body.czyt #prawy, body.czyt .polkaPasek, body.czyt .pasek > :not(#doPolki), body.czyt .dol > :not(#kIle) { display: none !important; }
+  body.czyt #lewy, body.czyt #prawy, body.czyt .polkaPasek > :not(#pDodaj):not(#pCzyt), body.czyt .pasek > :not(#doPolki), body.czyt .dol > :not(#kIle) { display: none !important; }
   button.zm { border-color: var(--zloto); color: var(--zloto); }
   #polka h1 { font: 700 26px Georgia, 'Times New Roman', serif; letter-spacing: .08em; color: var(--zloto); text-align: center; margin: 0 0 30px; }
   .regal { display: flex; flex-wrap: wrap; gap: 46px 34px; justify-content: center; max-width: 1100px; margin: 0 auto; padding: 0 20px 46px;
            background: repeating-linear-gradient(180deg, transparent 0 236px, #1c0f07 236px 240px, #5a3520 240px 254px, #2e190d 254px 258px); background-position: 0 0; }
   .tom { width: 150px; height: 212px; cursor: pointer; transition: transform .25s; font-size: 5.45px; filter: drop-shadow(0 8px 8px rgba(0,0,0,.55)); }
   .tom:hover { transform: translateY(-8px) rotate(-1.5deg); }
-  .tom.ciag { opacity: .35; } .tom.cel { outline: 2px dashed var(--zloto); outline-offset: 5px; }
+  .tom.wyl .okladka { opacity: .3; } .tom.ciag { opacity: .35; } .tom.cel { outline: 2px dashed var(--zloto); outline-offset: 5px; }
   .tom.nowy { border: 2px dashed rgba(216,180,106,.5); border-radius: 4px 10px 10px 4px; display: flex; align-items: center; justify-content: center; font: 300 54px Georgia, serif; color: var(--zloto); filter: none; }
 
   /* ===== OKŁADKA (ta sama na półce i w książce; wymiary w em) ===== */
@@ -271,13 +271,16 @@ let zapCzas = 0;
 let uchwyt = null, brudna = false;                                           // uchwyt: plik, do którego zapisuję kolejne razy bez pytania (ta sama nazwa)
 const pam = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 let brudneK = new Set(); try { brudneK = new Set(JSON.parse(pam.get('moje-ksiazki-zmk') || '[]')); } catch (e) {}   // książki ze zmianami, których nie ma w ich pliku
+let wylD = new Set(); try { wylD = new Set(JSON.parse(pam.get('moje-ksiazki-demo-wyl') || '[]')); } catch (e) {}   // przyciemnione książki pokazowe — nie wchodzą do zapisu półki
+const doZapisu = () => CZ ? KS : KS.filter(B => !(B.demo && wylD.has(B.id)));
+function zmianaP() { if (CZ) $('pCzyt').classList.add('zm'); else zmiana(true); }
 const zapZmk = () => pam.set('moje-ksiazki-zmk', JSON.stringify([...brudneK]));
 function ramki() { $('kZapisz').classList.toggle('zm', !!K && brudneK.has(K.id)); $('pZapisz').classList.toggle('zm', brudna); }
 function zmiana(jest) { brudna = jest; pam.set('moje-ksiazki-zmiany', jest ? '1' : ''); if (jest && K) { brudneK.add(K.id); zapZmk(); } ramki(); }   // złota ramka = są zmiany, których nie ma w pliku
 const nazwaPolki = () => ($('pNazwa').value.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim() || 'Półka 1');
 const napisNaChwile = (b, tx) => { const stary = b.dataset.napis || b.textContent; b.dataset.napis = stary; b.textContent = tx; clearTimeout(b._c); b._c = setTimeout(() => { b.textContent = stary; }, 1600); };
 async function zapiszPolke(b) { if (K) { clearTimeout(zapCzas); await bazaRob('readwrite', st => st.put(JSON.parse(JSON.stringify(K)))); }
-  const nazwa = nazwaPolki(), plik = nazwa + '.json', dane = JSON.stringify({ format: 'polka-ksiazek', wersja: 1, nazwa, zapisano: new Date().toISOString(), ksiazki: KS });
+  const nazwa = nazwaPolki(), plik = nazwa + '.json', dane = JSON.stringify({ format: 'polka-ksiazek', wersja: 1, nazwa, zapisano: new Date().toISOString(), ksiazki: doZapisu() });
   if (window.showSaveFilePicker) { try { if (!uchwyt || uchwyt.name !== plik) uchwyt = await showSaveFilePicker({ suggestedName: plik, types: [{ description: 'Półka z książkami', accept: { 'application/json': ['.json'] } }] });
       const w = await uchwyt.createWritable(); await w.write(dane); await w.close(); const n = uchwyt.name.replace(/\.json$/i, ''); if (n !== nazwa) { $('pNazwa').value = n; pam.set('moje-ksiazki-polka', n); } }
     catch (e) { if (e && e.name === 'AbortError') return; uchwyt = null; return napisNaChwile(b, 'Nie udało się zapisać'); } }
@@ -293,19 +296,19 @@ async function zapiszKsiazke(b) { if (!K) return; clearTimeout(zapCzas); await b
   else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([dane], { type: 'application/json' })); a.download = plik; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
   brudneK.delete(id); zapZmk(); ramki(); napisNaChwile(b, 'Zapisano'); }
 async function dodajKsiazkeZ(f, b) { let o = null; try { o = JSON.parse(await f.text()); } catch (e) {} if (!o || o.format !== 'ksiazka' || !o.ksiazka || typeof o.ksiazka !== 'object') return napisNaChwile(b, 'To nie jest plik książki');
-  const B = o.ksiazka; B.id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); const N = norma(B); KS.push(N);
-  await bazaRob('readwrite', st => st.put(JSON.parse(JSON.stringify(N)))); zmiana(true); rysujPolke(); }
+  const B = o.ksiazka; B.id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); delete B.demo; const N = norma(B); KS.push(N);
+  await bazaRob('readwrite', st => st.put(JSON.parse(JSON.stringify(N)))); zmianaP(); rysujPolke(); }
 async function dodajKsiazke(b) { if (window.showOpenFilePicker) { try { const [h] = await showOpenFilePicker({ types: [{ description: 'Książka', accept: { 'application/json': ['.json'] } }] }); await dodajKsiazkeZ(await h.getFile(), b); } catch (e) {} return; }
   $('pPlikK').value = ''; $('pPlikK').click(); }
 /* PÓŁKA DO CZYTANIA: jeden plik .html — ten program z wpisaną półką; otwarty pokazuje półkę i książki, niczego nie da się zmienić */
 async function zapiszDoCzytania(b) { if (K) { clearTimeout(zapCzas); await bazaRob('readwrite', st => st.put(JSON.parse(JSON.stringify(K)))); }
-  const nazwa = nazwaPolki(), plik = nazwa + '.html', esc = x => x.replace(/&/g, '&amp;').replace(/</g, '&lt;'), dane = JSON.stringify({ nazwa, ksiazki: KS }).replace(/</g, '\\u003c').replace(new RegExp('[' + String.fromCharCode(0x2028, 0x2029) + ']', 'g'), ''), gdzie = ZRODLO.indexOf('<div id="polka">');
+  const nazwa = CZ ? String(CZ.nazwa || 'Półka').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim() || 'Półka' : nazwaPolki(), plik = nazwa + '.html', esc = x => x.replace(/&/g, '&amp;').replace(/</g, '&lt;'), dane = JSON.stringify({ nazwa, ksiazki: doZapisu() }).replace(/</g, '\\u003c').replace(new RegExp('[' + String.fromCharCode(0x2028, 0x2029) + ']', 'g'), ''), gdzie = ZRODLO.indexOf('<div id="polka">'), stara = CZ ? ZRODLO.indexOf('<script>window.POLKA_CZYTANIE = ') : -1;   /* półka do czytania zapisuje się na nowo: stara wpisana półka wypada, wchodzi obecna */
   if (gdzie < 0) return napisNaChwile(b, 'Nie udało się zapisać');
-  const html = (ZRODLO.slice(0, gdzie) + '<script>window.POLKA_CZYTANIE = ' + dane + ';<\/script>\n' + ZRODLO.slice(gdzie)).replace(/<title>[^<]*<\/title>/, '<title>' + esc(nazwa) + '</title>');
+  const html = (ZRODLO.slice(0, stara >= 0 && stara < gdzie ? stara : gdzie) + '<script>window.POLKA_CZYTANIE = ' + dane + ';<\/script>\n' + ZRODLO.slice(gdzie)).replace(/<title>[^<]*<\/title>/, '<title>' + esc(nazwa) + '</title>');
   if (window.showSaveFilePicker) { try { const h = await showSaveFilePicker({ suggestedName: plik, types: [{ description: 'Półka do czytania', accept: { 'text/html': ['.html'] } }] }); const w = await h.createWritable(); await w.write(html); await w.close(); }
     catch (e) { if (e && e.name === 'AbortError') return; return napisNaChwile(b, 'Nie udało się zapisać'); } }
   else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = plik; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
-  napisNaChwile(b, 'Zapisano'); }
+  if (CZ) b.classList.remove('zm'); napisNaChwile(b, 'Zapisano'); }
 async function wczytajPolkeZ(f, b) { let o = null; try { o = JSON.parse(await f.text()); } catch (e) {} if (!o || o.format !== 'polka-ksiazek' || !Array.isArray(o.ksiazki)) { uchwyt = null; return napisNaChwile(b, 'To nie jest plik półki'); }
   clearTimeout(zapCzas); const ids = new Set(); KS = o.ksiazki.filter(B => B && typeof B === 'object').map(B => { if (!B.id || ids.has(B.id)) B.id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); ids.add(B.id); return norma(B); });
   await bazaRob('readwrite', st => { st.clear(); KS.forEach(B => st.put(JSON.parse(JSON.stringify(B)))); }); await demoNaPolke(); zapKolej();
@@ -388,12 +391,14 @@ function przeciag(el, id) {
   el.ondragover = e => { if (!ciagId || ciagId === id) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; el.classList.add('cel'); }; el.ondragleave = () => el.classList.remove('cel');
   el.ondrop = e => { if (!ciagId || ciagId === id) return; e.preventDefault(); const a = KS.findIndex(B => B.id === ciagId); ciagId = null; if (a < 0) return;
     if (id) { const b = KS.findIndex(B => B.id === id); if (b < 0) return; [KS[a], KS[b]] = [KS[b], KS[a]]; } else KS.push(KS.splice(a, 1)[0]);
-    zapKolej(); zmiana(true); rysujPolke(); }; }
+    if (!CZ) zapKolej(); zmianaP(); rysujPolke(); }; }
 function rysujPolke() { const R = $('regal'); R.innerHTML = '';
-  KS.forEach(B => { const el = document.createElement('div'); el.className = 'tom'; el.appendChild(okladkaEl(B)); el.onclick = () => otworz(B); if (!CZ) przeciag(el, B.id);
-    if (!CZ && !B.demo) { const x = document.createElement('button'); x.className = 'tomX'; x.textContent = '×'; x.title = 'Usuń książkę';
+  KS.forEach(B => { const el = document.createElement('div'); el.className = 'tom'; el.appendChild(okladkaEl(B)); el.onclick = () => otworz(B); przeciag(el, B.id);
+    if (!CZ && B.demo) { const wy = wylD.has(B.id), x = document.createElement('button'); el.classList.toggle('wyl', wy); x.className = 'tomX'; x.textContent = '×'; x.title = wy ? 'Książka pokazowa nie zapisuje się z półką — kliknij, żeby się zapisywała' : 'Nie zapisuj tej książki z półką';
+      x.onclick = e => { e.stopPropagation(); if (wylD.has(B.id)) wylD.delete(B.id); else wylD.add(B.id); pam.set('moje-ksiazki-demo-wyl', JSON.stringify([...wylD])); zmiana(true); rysujPolke(); }; el.appendChild(x); }   /* książka pokazowa: × jej nie usuwa, tylko przyciemnia — przyciemniona nie wchodzi do zapisu półki */
+    else { const x = document.createElement('button'); x.className = 'tomX'; x.textContent = '×'; x.title = 'Usuń książkę';
       x.onclick = async e => { e.stopPropagation(); if (!x.classList.contains('pewny')) { x.classList.add('pewny'); x.textContent = 'Usunąć?'; clearTimeout(x._c); x._c = setTimeout(() => { x.classList.remove('pewny'); x.textContent = '×'; }, 4000); return; }
-        clearTimeout(x._c); KS = KS.filter(y => y.id !== B.id); await bazaRob('readwrite', st => st.delete(B.id)); brudneK.delete(B.id); zapZmk(); zmiana(true); rysujPolke(); }; el.appendChild(x); }
+        clearTimeout(x._c); KS = KS.filter(y => y.id !== B.id); await bazaRob('readwrite', st => st.delete(B.id)); if (!CZ) { brudneK.delete(B.id); zapZmk(); } zmianaP(); rysujPolke(); }; el.appendChild(x); }
     R.appendChild(el); });
   if (CZ) return;
   const n = document.createElement('div'); n.className = 'tom nowy'; n.textContent = '+'; n.title = 'Nowa książka';

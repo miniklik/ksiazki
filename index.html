@@ -456,13 +456,15 @@ let podkladBuf=null, podkladSrc=null;
 const podkladBtn=document.getElementById('podklad'), podkladFile=document.getElementById('podkladFile');
 podkladBtn.addEventListener('click',()=>{ if(!recording) podkladFile.click(); });
 podkladBtn.addEventListener('contextmenu',e=>{ e.preventDefault(); if(recording) return;
-  podkladBuf=null; podkladBtn.classList.remove('on'); podkladBtn.title=''; updateState(); });
+  podkladBuf=null; podkladBtn.classList.remove('on'); podkladBtn.title=''; updateState();
+  dbTx('inne','readwrite',s=>s.delete('podklad')).catch(()=>{}); });
 podkladFile.addEventListener('change',async()=>{
   const f=podkladFile.files[0]; podkladFile.value='';
   if(!f) return;
   try{
     const dec=new OfflineAudioContext(2,1,ctx?ctx.sampleRate:48000);
     podkladBuf=await dec.decodeAudioData(await f.arrayBuffer());
+    dbTx('inne','readwrite',s=>s.put({name:f.name,blob:f},'podklad')).catch(()=>{});
     podkladBtn.classList.add('on'); podkladBtn.title=f.name; updateState();
   }catch(e){ alert('Nie udało się wczytać pliku.'); }
 });
@@ -726,8 +728,10 @@ function onMsg(e){
     }
   } else if(d.chunk){
     if(!recording && !waitingStop) return;
-    recCh.forEach((c,k)=>recData[k].push(to24(d.chunk[c])));
+    recCh.forEach((c,k)=>{ const b=to24(d.chunk[c]); recData[k].push(b); pend[k].push(b); });
     recFrames+=d.chunk[0].length;
+    pendBytes+=d.chunk[0].length*3;
+    if(pendBytes>=200000) flushPend();          // mniej więcej co sekundę nagranie ląduje na dysku
   } else if(d.done){
     waitingStop=false;
     finishTake();
@@ -823,6 +827,8 @@ function startRec(){
   const sr=ctx.sampleRate;
   let T=ctx.currentTime+0.1, frame=Math.round(T*sr);
   recLat=devs.map(d=>d?d.lat:0);
+  sesja=Date.now(); pend=recCh.map(()=>[]); pendBytes=0; pendNr=0;
+  meta.nagrywane={sesja,ch:recCh.slice(),sr,lat:recLat.slice()}; zapiszMeta();
   playSrcs=startSources(T,recCh);
   // to co słyszysz wychodzi z opóźnieniem wyjścia – nagranie startuje tyle później
   if(playSrcs.length) frame+=Math.round(((ctx.outputLatency||0)+(ctx.baseLatency||0))*sr);
@@ -845,11 +851,15 @@ function stopRec(){
 
 // po zatrzymaniu: nowe ślady zastępują tylko nagrywane kanały
 function finishTake(){
-  if(!recFrames){ updateKeys(); return; }
+  flushPend();
+  if(!recFrames){ meta.nagrywane=null; zapiszMeta(); updateKeys(); return; }
   const sr=ctx.sampleRate;
   recCh.forEach((c,k)=>{
     // odcinamy z początku opóźnienie wejścia danego interfejsu
     let skip=Math.min(recFrames,Math.round(recLat[c>>1]*sr))*3;
+    const stary=meta.tracks[c];
+    meta.tracks[c]={sesja,sr,skip};
+    if(stary) usunKawalki(stary.sesja,c);
     const parts=[];
     for(const ch of recData[k]){
       if(skip>=ch.length){ skip-=ch.length; continue; }
@@ -860,6 +870,8 @@ function finishTake(){
   const t=new Date(), p=n=>String(n).padStart(2,'0');
   takeStamp=`${t.getFullYear()}-${p(t.getMonth()+1)}-${p(t.getDate())}_${p(t.getHours())}-${p(t.getMinutes())}-${p(t.getSeconds())}`;
   recData=[];
+  meta.nagrywane=null; zapiszMeta();
+  if(dbBlad && !dbBladPokazany){ dbBladPokazany=true; alert('Nie udało się zapisać nagrania na dysk – zostaje tylko w pamięci karty.'); }
   updateState();
 }
 
@@ -961,6 +973,84 @@ async function zapiszMiks(){
   }catch(e){ alert('Nie udało się zapisać miksu. ('+(e.message||e)+')'); }
   saving=false; updateKeys();
 }
+
+// ===== Zapis na dysk (pamięć przeglądarki, IndexedDB) =====
+// Nagranie odkłada się na dysk na bieżąco, więc przetrwa odświeżenie karty i awarię przeglądarki.
+let db=null, meta={tracks:[null,null,null,null],nagrywane:null}, sesja=0, pend=[], pendBytes=0, pendNr=0, dbBlad=false, dbBladPokazany=false;
+function dbOpen(){
+  return new Promise(res=>{
+    try{
+      const r=indexedDB.open('rejestrator-alicji',1);
+      r.onupgradeneeded=()=>{ r.result.createObjectStore('kawalki'); r.result.createObjectStore('inne'); };
+      r.onsuccess=()=>res(r.result); r.onerror=()=>res(null);
+    }catch(e){ res(null); }
+  });
+}
+function dbTx(store,mode,fn){
+  return new Promise((res,rej)=>{
+    if(!db) return res(null);
+    let rq;
+    try{ const tx=db.transaction(store,mode); rq=fn(tx.objectStore(store));
+      tx.oncomplete=()=>res(rq?rq.result:null); tx.onerror=tx.onabort=()=>rej(tx.error); }
+    catch(e){ rej(e); }
+  });
+}
+function zapiszMeta(){ return dbTx('inne','readwrite',s=>s.put(meta,'meta')).catch(()=>{ dbBlad=true; }); }
+const zakres=(ses,c)=>IDBKeyRange.bound([ses,c,0],[ses,c,Infinity]);
+function usunKawalki(ses,c){ return dbTx('kawalki','readwrite',s=>s.delete(zakres(ses,c))).catch(()=>{}); }
+function flushPend(){
+  if(!pendBytes) return;
+  const nr=pendNr++, ses=sesja;
+  const dane=recCh.map((c,k)=>{
+    const n=pend[k].reduce((a,b)=>a+b.length,0), u=new Uint8Array(n); let o=0;
+    for(const b of pend[k]){ u.set(b,o); o+=b.length; }
+    pend[k]=[]; return [c,u];
+  });
+  pendBytes=0;
+  dbTx('kawalki','readwrite',s=>{ dane.forEach(([c,u])=>s.put(u,[ses,c,nr])); }).catch(()=>{ dbBlad=true; });
+}
+async function wyczyscDysk(){
+  meta={tracks:[null,null,null,null],nagrywane:null};
+  await dbTx('kawalki','readwrite',s=>s.clear()).catch(()=>{});
+  await dbTx('inne','readwrite',s=>s.clear()).catch(()=>{});
+}
+// po otwarciu strony: jeśli na dysku zostało nagranie, można je przywrócić
+(async()=>{
+  db=await dbOpen(); if(!db) return;
+  try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+  const m=await dbTx('inne','readonly',s=>s.get('meta')).catch(()=>null);
+  if(!m){ await wyczyscDysk(); return; }
+  if(m.nagrywane){                    // karta padła w trakcie nagrywania – odzyskujemy to, co zdążyło się zapisać
+    const n=m.nagrywane;
+    n.ch.forEach(c=>{ m.tracks[c]={sesja:n.sesja,sr:n.sr,skip:Math.round(n.lat[c>>1]*n.sr)*3}; });
+    m.nagrywane=null;
+  }
+  if(!m.tracks.some(Boolean) || !confirm('Przywrócić ostatnie nagranie?')){ await wyczyscDysk(); return; }
+  for(let c=0;c<4;c++){
+    const t=m.tracks[c]; if(!t) continue;
+    const kaw=await dbTx('kawalki','readonly',s=>s.getAll(zakres(t.sesja,c))).catch(()=>null)||[];
+    let skip=t.skip; const parts=[];
+    for(const ch of kaw){
+      if(skip>=ch.length){ skip-=ch.length; continue; }
+      parts.push(skip?ch.subarray(skip):ch); skip=0;
+    }
+    if(parts.length) tracks[c]={parts,sr:t.sr,buf:null}; else m.tracks[c]=null;
+  }
+  meta=m; await zapiszMeta();
+  // sprzątanie kawałków, do których nic już nie prowadzi
+  const klucze=await dbTx('kawalki','readonly',s=>s.getAllKeys()).catch(()=>null)||[];
+  const zbedne=klucze.filter(k=>!(meta.tracks[k[1]] && meta.tracks[k[1]].sesja===k[0]));
+  if(zbedne.length) dbTx('kawalki','readwrite',s=>{ zbedne.forEach(k=>s.delete(k)); }).catch(()=>{});
+  const p=await dbTx('inne','readonly',s=>s.get('podklad')).catch(()=>null);
+  if(p){
+    try{
+      const dec=new OfflineAudioContext(2,1,ctx?ctx.sampleRate:48000);
+      podkladBuf=await dec.decodeAudioData(await p.blob.arrayBuffer());
+      podkladBtn.classList.add('on'); podkladBtn.title=p.name;
+    }catch(e){}
+  }
+  updateState();
+})();
 </script>
 </body>
 </html>
